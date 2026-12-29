@@ -1,0 +1,511 @@
+{
+  "last_node_id": 12,
+  "last_link_id": 14,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MAGI2W4A8BlockSwap",
+      "pos": [40, 80],
+      "size": [340, 226],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "swap",
+          "type": "MAGI2_SWAP",
+          "slot_index": 0,
+          "links": [1]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Memory & Swap (16G VRAM + 96G RAM)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8BlockSwap"
+      },
+      "widgets_values": [
+        "16 GB (Low VRAM)",
+        64,
+        512,
+        true,
+        true,
+        64.0,
+        0.0,
+        true
+      ],
+      "color": "#22384c",
+      "bgcolor": "#1a2a38"
+    },
+    {
+      "id": 2,
+      "type": "MAGI2W4A8ModelLoader",
+      "pos": [420, 80],
+      "size": [340, 150],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "swap",
+          "type": "MAGI2_SWAP",
+          "link": 1,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MAGI2_MODEL",
+          "slot_index": 0,
+          "links": [13]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Load Model (w4a8_sharded)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8ModelLoader"
+      },
+      "widgets_values": [
+        "w4a8_sharded",
+        "",
+        ""
+      ],
+      "color": "#22384c",
+      "bgcolor": "#1a2a38"
+    },
+    {
+      "id": 11,
+      "type": "MAGI2BoostNVMeTuner",
+      "pos": [800, 80],
+      "size": [320, 110],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MAGI2_MODEL",
+          "link": 13
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MAGI2_MODEL",
+          "slot_index": 0,
+          "links": [2]
+        }
+      ],
+      "title": "MAGI-2 Boost · NVMe Direct IO Tuner (64 MiB x 4)",
+      "properties": {
+        "Node name for S&R": "MAGI2BoostNVMeTuner"
+      },
+      "widgets_values": [
+        64,
+        4
+      ],
+      "color": "#2a4a3c",
+      "bgcolor": "#1b3329"
+    },
+    {
+      "id": 8,
+      "type": "LoadImage",
+      "pos": [40, 360],
+      "size": [320, 314],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [9]
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "slot_index": 1,
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "reference_character.png",
+        "image"
+      ]
+    },
+    {
+      "id": 9,
+      "type": "MAGI2W4A8ReferenceMedia",
+      "pos": [420, 360],
+      "size": [340, 230],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "prev_refs",
+          "type": "MAGI2_REF_SPEC",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 9,
+          "shape": 7
+        },
+        {
+          "name": "image_2",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "image_3",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "image_4",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "references",
+          "type": "MAGI2_REF_SPEC",
+          "slot_index": 0,
+          "links": [10, 11]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Reference Media (支持4图+视频+音频)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8ReferenceMedia"
+      },
+      "widgets_values": [
+        "",
+        "",
+        "",
+        true
+      ],
+      "color": "#2c3f2f",
+      "bgcolor": "#1e2c21"
+    },
+    {
+      "id": 3,
+      "type": "MAGI2BoostR2VPromptBatch",
+      "pos": [800, 250],
+      "size": [400, 320],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "references",
+          "type": "MAGI2_REF_SPEC",
+          "link": 10,
+          "shape": 7
+        },
+        {
+          "name": "cond_append",
+          "type": "MAGI2_COND",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "cond",
+          "type": "MAGI2_COND",
+          "slot_index": 0,
+          "links": [3]
+        }
+      ],
+      "title": "MAGI-2 Boost · R2V Multi-Prompt Batch (一次读盘并发多条)",
+      "properties": {
+        "Node name for S&R": "MAGI2BoostR2VPromptBatch"
+      },
+      "widgets_values": [
+        "auto",
+        "Shot 1: Photorealistic 35mm full-body head-to-toe shot inside a dark hangar. @Image1 stands in a poised three-quarter stance, turns smoothly toward camera, and takes a confident step forward. Crisp footsteps and subtle hangar ambience. No music.\n---\nShot 2: Cinematic medium-close orbit around @Image1 under cool blue overhead strip lights as gentle airflow lifts her hair and she looks directly into the lens. Soft ambient breeze and distant hum. No music.",
+        "---",
+        "",
+        ""
+      ],
+      "color": "#2a4a3c",
+      "bgcolor": "#1b3329"
+    },
+    {
+      "id": 10,
+      "type": "MAGI2W4A8EncodeReferences",
+      "pos": [800, 620],
+      "size": [360, 170],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "references",
+          "type": "MAGI2_REF_SPEC",
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "ref_latents",
+          "type": "MAGI2_REF_LATENTS",
+          "slot_index": 0,
+          "links": [12]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Encode References (R2V)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8EncodeReferences"
+      },
+      "widgets_values": [
+        "Wan2.2_VAE.pth",
+        "ear_vae",
+        "",
+        ""
+      ],
+      "color": "#2c3f2f",
+      "bgcolor": "#1e2c21"
+    },
+    {
+      "id": 4,
+      "type": "MAGI2W4A8Sampler",
+      "pos": [1260, 80],
+      "size": [340, 450],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MAGI2_MODEL",
+          "link": 2
+        },
+        {
+          "name": "cond",
+          "type": "MAGI2_COND",
+          "link": 3
+        },
+        {
+          "name": "first_frame",
+          "type": "MAGI2_FIRST_FRAME",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "sampler",
+          "type": "SAMPLER",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "sigmas",
+          "type": "SIGMAS",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "ref_latents",
+          "type": "MAGI2_REF_LATENTS",
+          "link": 12,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "samples",
+          "type": "MAGI2_SAMPLES",
+          "slot_index": 0,
+          "links": [4]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Sampler (Expert Reuse 1.5x + Sol Sparse)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8Sampler"
+      },
+      "widgets_values": [
+        480,
+        848,
+        5.0,
+        12.5,
+        16,
+        8,
+        42,
+        "fixed",
+        "Expert Reuse (1.5x, Live Attn)",
+        1,
+        "euler",
+        "magi2_shifted",
+        7.0,
+        3.0,
+        "Sol Sparse",
+        true,
+        6
+      ],
+      "color": "#3c2f4d",
+      "bgcolor": "#292036"
+    },
+    {
+      "id": 5,
+      "type": "MAGI2W4A8DecodeBatch",
+      "pos": [1650, 80],
+      "size": [340, 170],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "MAGI2_SAMPLES",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [5]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "slot_index": 1,
+          "links": [6]
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "slot_index": 2,
+          "links": [7]
+        }
+      ],
+      "title": "MAGI-2 W4A8 · Decode Batch (All Clips)",
+      "properties": {
+        "Node name for S&R": "MAGI2W4A8DecodeBatch"
+      },
+      "widgets_values": [
+        "turbo_vae",
+        "ear_vae",
+        -1,
+        ""
+      ],
+      "color": "#4c3526",
+      "bgcolor": "#36251b"
+    },
+    {
+      "id": 6,
+      "type": "CreateVideo",
+      "pos": [2040, 80],
+      "size": [260, 120],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 5
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 6
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "slot_index": 0,
+          "links": [8]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "CreateVideo"
+      },
+      "widgets_values": [
+        12.5
+      ]
+    },
+    {
+      "id": 7,
+      "type": "SaveVideo",
+      "pos": [2350, 80],
+      "size": [320, 260],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 8
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "video/MAGI-2/r2v_batch",
+        "mp4",
+        "auto"
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "MAGI2_SWAP"],
+    [2, 11, 0, 4, 0, "MAGI2_MODEL"],
+    [3, 3, 0, 4, 1, "MAGI2_COND"],
+    [4, 4, 0, 5, 0, "MAGI2_SAMPLES"],
+    [5, 5, 0, 6, 0, "IMAGE"],
+    [6, 5, 1, 6, 1, "AUDIO"],
+    [7, 5, 2, 6, 2, "FLOAT"],
+    [8, 6, 0, 7, 0, "VIDEO"],
+    [9, 8, 0, 9, 1, "IMAGE"],
+    [10, 9, 0, 3, 0, "MAGI2_REF_SPEC"],
+    [11, 9, 0, 10, 0, "MAGI2_REF_SPEC"],
+    [12, 10, 0, 4, 5, "MAGI2_REF_LATENTS"],
+    [13, 2, 0, 11, 0, "MAGI2_MODEL"]
+  ],
+  "groups": [
+    {
+      "title": "MAGI-2 Boost · R2V 多提示词一次读盘批量出片（Windows 64MiB×4 NVMe 加速 + Expert Reuse）",
+      "bounding": [20, 20, 2670, 800],
+      "color": "#2a4a3c",
+      "font_size": 24
+    }
+  ],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}
