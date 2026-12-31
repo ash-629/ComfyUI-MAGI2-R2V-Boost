@@ -132,6 +132,85 @@ def ensure_hybrid_attention_hooks(silent: bool = True) -> bool:
         return False
 
 
+def unlock_20fps_in_magi2_nodes(silent: bool = True) -> int:
+    """Non-invasively add 20.0 fps (as default) to MAGI2W4A8Sampler & MAGI2EmptyLatent without editing upstream files."""
+    patched = 0
+    try:
+        candidates: list[dict[str, Any]] = []
+        # 1. Check ComfyUI's global node registry (handles any custom_node import order).
+        comfy_nodes = sys.modules.get("nodes")
+        if comfy_nodes is not None and isinstance(getattr(comfy_nodes, "NODE_CLASS_MAPPINGS", None), dict):
+            candidates.append(comfy_nodes.NODE_CLASS_MAPPINGS)
+        # 2. Also check any loaded MAGI-2-ComfyUI module in sys.modules.
+        for mod_name, mod in list(sys.modules.items()):
+            if mod is not None and "MAGI" in mod_name.upper() and isinstance(getattr(mod, "NODE_CLASS_MAPPINGS", None), dict):
+                if "MAGI2W4A8Sampler" in mod.NODE_CLASS_MAPPINGS:
+                    candidates.append(mod.NODE_CLASS_MAPPINGS)
+        if not candidates:
+            _import_magi2_backend("pipeline")
+            for mod_name, mod in list(sys.modules.items()):
+                if mod is not None and "MAGI" in mod_name.upper() and isinstance(getattr(mod, "NODE_CLASS_MAPPINGS", None), dict):
+                    if "MAGI2W4A8Sampler" in mod.NODE_CLASS_MAPPINGS:
+                        candidates.append(mod.NODE_CLASS_MAPPINGS)
+
+        for mapping in candidates:
+            for cls_name in ("MAGI2W4A8Sampler", "MAGI2EmptyLatent"):
+                cls = mapping.get(cls_name)
+                if cls is None or getattr(cls, "_magi2_20fps_unlocked", False):
+                    continue
+                orig_input_types = cls.INPUT_TYPES
+                try:
+                    sample_spec = orig_input_types()
+                except Exception:
+                    continue
+                req = sample_spec.get("required", {}) if isinstance(sample_spec, dict) else {}
+                fps_spec = req.get("fps")
+                if not (isinstance(fps_spec, (tuple, list)) and len(fps_spec) >= 1 and isinstance(fps_spec[0], list) and 12.5 in fps_spec[0]):
+                    continue
+
+                @classmethod
+                def _wrapped_input_types(c, _orig=orig_input_types):
+                    spec = _orig()
+                    r = spec.get("required")
+                    if isinstance(r, dict) and "fps" in r:
+                        fspec = r["fps"]
+                        if isinstance(fspec, (tuple, list)) and isinstance(fspec[0], list):
+                            choices = list(fspec[0])
+                            if 20.0 not in choices:
+                                choices = sorted(set(choices + [20.0]))
+                            meta = dict(fspec[1]) if len(fspec) > 1 and isinstance(fspec[1], dict) else {}
+                            meta["default"] = 20.0
+                            r["fps"] = (choices, meta)
+                    return spec
+
+                cls.INPUT_TYPES = _wrapped_input_types
+
+                orig_validate = getattr(cls, "VALIDATE_INPUTS", None)
+                if orig_validate is not None:
+                    @classmethod
+                    def _wrapped_validate(c, *args, _orig=orig_validate, **kwargs):
+                        if "fps" in kwargs and kwargs["fps"] is not None:
+                            try:
+                                if abs(float(kwargs["fps"]) - 20.0) < 1e-6:
+                                    kwargs = dict(kwargs)
+                                    kwargs["fps"] = 25.0
+                            except (TypeError, ValueError):
+                                pass
+                        return _orig(*args, **kwargs)
+
+                    cls.VALIDATE_INPUTS = _wrapped_validate
+
+                cls._magi2_20fps_unlocked = True
+                patched += 1
+
+        if patched and not silent:
+            print(f"[MAGI2-R2V-Boost] Unlocked 20.0 fps (default=20.0) on {patched} MAGI-2 node(s).", flush=True)
+    except Exception as exc:
+        if not silent:
+            print(f"[MAGI2-R2V-Boost] 20fps unlock deferred: {exc}", flush=True)
+    return patched
+
+
 def _text_encoder_choices() -> list[str]:
     try:
         paths = _import_magi2_backend("paths")
@@ -251,6 +330,7 @@ class MAGI2BoostR2VPromptBatch:
 
     @classmethod
     def INPUT_TYPES(cls):
+        unlock_20fps_in_magi2_nodes(silent=True)
         return {
             "required": {
                 "text_encoder": (_text_encoder_choices(), {
@@ -359,6 +439,7 @@ class MAGI2BoostTurnaroundSplitter:
 
     @classmethod
     def INPUT_TYPES(cls):
+        unlock_20fps_in_magi2_nodes(silent=True)
         return {
             "required": {
                 "image": ("IMAGE",),
@@ -401,6 +482,7 @@ class MAGI2BoostHybridAttention:
 
     @classmethod
     def INPUT_TYPES(cls):
+        unlock_20fps_in_magi2_nodes(silent=True)
         return {
             "required": {
                 "model": ("MAGI2_MODEL",),
