@@ -38,15 +38,44 @@ def _locate_magi2_plugin_dir() -> Path | None:
     return None
 
 
+def _find_loaded_magi2_pkg_name() -> str | None:
+    """Return the exact sys.modules package name under which ComfyUI loaded MAGI-2-ComfyUI."""
+    # 1. Preferred: inspect ComfyUI's global NODE_CLASS_MAPPINGS for MAGI2W4A8Sampler.
+    comfy_nodes = sys.modules.get("nodes")
+    if comfy_nodes is not None:
+        reg = getattr(comfy_nodes, "NODE_CLASS_MAPPINGS", None)
+        if isinstance(reg, dict) and "MAGI2W4A8Sampler" in reg:
+            mod_name = getattr(reg["MAGI2W4A8Sampler"], "__module__", "")
+            if mod_name:
+                root = mod_name.rsplit(".", 1)[0] if mod_name.endswith(".nodes") else mod_name
+                if root in sys.modules:
+                    return root
+
+    # 2. Fallback: scan sys.modules for a loaded MAGI-2-ComfyUI root or .nodes module.
+    for mod_name, mod in list(sys.modules.items()):
+        if mod is None:
+            continue
+        reg = getattr(mod, "NODE_CLASS_MAPPINGS", None)
+        if isinstance(reg, dict) and "MAGI2W4A8Sampler" in reg:
+            return mod_name.rsplit(".", 1)[0] if mod_name.endswith(".nodes") else mod_name
+    return None
+
+
 def _import_magi2_backend(submodule: str):
-    """Import a submodule from the sibling MAGI-2-ComfyUI custom node without breaking package names."""
-    # 1. Reuse already-loaded module inside ComfyUI if present.
+    """Import a submodule from the sibling MAGI-2-ComfyUI custom node without creating duplicate module copies."""
+    # 1. Reuse already-loaded backend submodule if present.
     for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
         if mod_name.endswith(f".backend.{submodule}") and "MAGI" in mod_name.upper():
             return mod
 
+    # 2. Import from the EXACT package ComfyUI already loaded (prevents duplicate module instances!).
+    loaded_pkg = _find_loaded_magi2_pkg_name()
+    if loaded_pkg is not None:
+        return importlib.import_module(f"{loaded_pkg}.backend.{submodule}")
+
+    # 3. Standalone / non-ComfyUI fallback: load from sibling folder.
     plugin_dir = _locate_magi2_plugin_dir()
     if plugin_dir is None:
         raise ImportError(
@@ -341,6 +370,7 @@ class MAGI2BoostR2VPromptBatch:
     @classmethod
     def INPUT_TYPES(cls):
         unlock_20fps_in_magi2_nodes(silent=True)
+        ensure_hybrid_attention_hooks(silent=True)
         return {
             "required": {
                 "text_encoder": (_text_encoder_choices(), {
@@ -450,6 +480,7 @@ class MAGI2BoostTurnaroundSplitter:
     @classmethod
     def INPUT_TYPES(cls):
         unlock_20fps_in_magi2_nodes(silent=True)
+        ensure_hybrid_attention_hooks(silent=True)
         return {
             "required": {
                 "image": ("IMAGE",),
@@ -493,6 +524,7 @@ class MAGI2BoostHybridAttention:
     @classmethod
     def INPUT_TYPES(cls):
         unlock_20fps_in_magi2_nodes(silent=True)
+        ensure_hybrid_attention_hooks(silent=True)
         return {
             "required": {
                 "model": ("MAGI2_MODEL",),
