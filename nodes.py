@@ -187,8 +187,18 @@ def unlock_20fps_in_magi2_nodes(silent: bool = True) -> int:
 
                 orig_validate = getattr(cls, "VALIDATE_INPUTS", None)
                 if orig_validate is not None:
-                    @classmethod
-                    def _wrapped_validate(c, *args, _orig=orig_validate, **kwargs):
+                    import functools
+                    import inspect
+
+                    orig_fn = orig_validate.__func__ if hasattr(orig_validate, "__func__") else orig_validate
+                    sig = inspect.signature(orig_fn)
+                    accepts_var_kw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+                    allowed_keys = set(sig.parameters.keys()) - {"cls", "self"}
+
+                    @functools.wraps(orig_fn)
+                    def _wrapped_validate_fn(c, *args, _orig=orig_validate, _ak=allowed_keys, _vkw=accepts_var_kw, **kwargs):
+                        if not _vkw:
+                            kwargs = {k: v for k, v in kwargs.items() if k in _ak}
                         if "fps" in kwargs and kwargs["fps"] is not None:
                             try:
                                 if abs(float(kwargs["fps"]) - 20.0) < 1e-6:
@@ -198,7 +208,7 @@ def unlock_20fps_in_magi2_nodes(silent: bool = True) -> int:
                                 pass
                         return _orig(*args, **kwargs)
 
-                    cls.VALIDATE_INPUTS = _wrapped_validate
+                    cls.VALIDATE_INPUTS = classmethod(_wrapped_validate_fn)
 
                 cls._magi2_20fps_unlocked = True
                 patched += 1
