@@ -139,11 +139,16 @@ def _resolve_sage_op(device_index: int):
 
     if arch in ("sm120", "sm121"):
         fn = getattr(sa, "sageattn_qk_int8_pv_fp8_cuda", None)
-        if callable(fn):
+        sm89_ok = getattr(getattr(sa, "core", sa), "SM89_ENABLED", True)
+        if callable(fn) and sm89_ok:
             return partial(fn, qk_quant_gran="per_warp", pv_accum_dtype="fp32+fp16"), f"SageAttention FP8 ({arch})"
+        # If wheel was built without SM89 FP8 cubins (e.g. Linux SM120-only wheel), prefer Flash H8 on Linux
+        # or auto-dispatched sageattn if available.
+        if _flash_h8_available():
+            raise ImportError(f"SageAttention wheel lacks SM89 FP8 kernel on {arch}; using Flash H8")
     elif arch == "sm89":
         fn = getattr(sa, "sageattn_qk_int8_pv_fp8_cuda", None)
-        if callable(fn):
+        if callable(fn) and getattr(getattr(sa, "core", sa), "SM89_ENABLED", True):
             return fn, f"SageAttention FP8 ({arch})"
     elif arch in ("sm80", "sm86", "sm87"):
         fn = getattr(sa, "sageattn_qk_int8_pv_fp16_cuda", None)
@@ -509,6 +514,8 @@ class HybridAttentionSession:
             self.edge_calls += 1
             return out
         except Exception as exc:
+            if edge_mode == "sage":
+                self._sage_failed = True
             self.fallback_calls += 1
             log.warning(
                 "[MAGI2-HybridAttn] Edge backend '%s' failed (%s: %s); delegating to upstream.",
@@ -516,6 +523,18 @@ class HybridAttentionSession:
                 type(exc).__name__,
                 str(exc)[:180],
             )
+            if edge_mode == "sage" and _flash_h8_available():
+                try:
+                    for start in range(0, 64, 8):
+                        hs = slice(start, start + 8)
+                        ks = slice(start // 8, start // 8 + 1)
+                        res = _flash_h8_group(q[:valid, hs], k[:valid, ks], v[:valid, ks], sinks[hs])
+                        out[:valid, hs].copy_(res)
+                        del res
+                    self.edge_calls += 1
+                    return out
+                except Exception:
+                    pass
             if over_queries:
                 raise
             return None
