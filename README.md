@@ -25,7 +25,13 @@ Measured on Windows 11 + RTX 5070 Ti 16 GB + PCIe 3.0 x4 NVMe (`w4a8_sharded`):
 | Single MoE head cold slice (`0.42 GiB`) | `0.46 GiB/s` | **`2.72 GiB/s`** | **5.9×** |
 | Full 6.75 GiB MoE layer (`4096` experts) | `2.58 GiB/s` | **`2.97 GiB/s`** | **+15%** |
 
-### 3. `MAGI-2 Boost · Turnaround Sheet Splitter`（角色四视图智能拆图）
+### 3. `MAGI-2 Boost · Hybrid Attention (SAGE/Flash + Z-SOL)`（首尾稠密 + 中间 2D Z 序 SOL 混合注意力）
+- Passthrough node between `Load Model` / `NVMe Tuner` and `Sampler` (also controllable via env var `MAGI2_HYBRID_ATTN=1` for headless Colab G4 / Linux scripts without editing workflows).
+- Runs dense **`SageAttention FP8`** (SM120/SM89 `qk_int8 + pv_fp8`) or Linux **`Flash H8`** on the first and last step(s), and **`comfy-kitchen` SOL block-sparse attention** (`tau=0.8`) on middle steps with **2D Morton Z-curve spatial reordering** (`8×8` local patches) and **100% exact conditioning protection** (first frame, audio, text prompt, all R2V references, and 64 distributed sink rows stay on SOL's exact branch).
+- Fully compatible with `W4A8`, `W3A8` 3-bit, `DMD2` 6-step LoRA, `_PERSIST_PACKS`, `over_queries`, and `R2V Multi-Prompt Batch`.
+- Verified on Blackwell SM120 (`10s @ 25fps`, `117,500` tokens): middle step drops from `72.2 s/step` (`Sage FP8`) to **`37.1 s/step`** (`1.48×` faster 6-step attention total vs pure `Sage FP8`, `>2×` vs BF16 `Flash H8`), with bit-exact `over_queries` parity and `0.038` conditioning relative error.
+
+### 4. `MAGI-2 Boost · Turnaround Sheet Splitter`（角色四视图智能拆图）
 - Splits a 16:9 turnaround sheet (left portrait close-up + right front/side/back full-body views) into high-occupancy **`portrait_crop`**, **`front_body_crop`**, and **`full_views_crop`** tensors.
 - Plug `portrait_crop` and `front_body_crop` into separate slots (`image`, `image_2`) of `Reference Media (R2V)` so MAGI-2 preserves both exact facial features and costume cutouts without over-armoring exposed areas.
 

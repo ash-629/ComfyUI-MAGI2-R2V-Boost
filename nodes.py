@@ -117,6 +117,21 @@ def apply_windows_nvme_defaults(silent: bool = True) -> None:
     apply_nvme_direct_io_tuning(chunk_mb, threads, silent=silent)
 
 
+def ensure_hybrid_attention_hooks(silent: bool = True) -> bool:
+    """Install non-invasive Hybrid Attention hooks into sibling MAGI-2-ComfyUI (idempotent)."""
+    try:
+        from . import hybrid_attention
+
+        pipeline = _import_magi2_backend("pipeline")
+        attention = _import_magi2_backend("attention")
+        w4a8_ops = _import_magi2_backend("w4a8_ops")
+        return hybrid_attention.install_hybrid_attention_hooks(pipeline, attention, w4a8_ops)
+    except Exception as exc:
+        if not silent:
+            print(f"[MAGI2-R2V-Boost] Hybrid Attention hook deferred: {exc}", flush=True)
+        return False
+
+
 def _text_encoder_choices() -> list[str]:
     try:
         paths = _import_magi2_backend("paths")
@@ -372,14 +387,85 @@ class MAGI2BoostTurnaroundSplitter:
         return (portrait, front_body, full_views)
 
 
+class MAGI2BoostHybridAttention:
+    CATEGORY = "MAGI-2/Boost"
+    RETURN_TYPES = ("MAGI2_MODEL",)
+    RETURN_NAMES = ("model",)
+    FUNCTION = "configure"
+    DESCRIPTION = (
+        "Passthrough accelerator between MAGI-2 Load Model / NVMe Tuner and Sampler. "
+        "Runs dense SageAttention FP8 (or Linux Flash H8) on the first/last steps and 2D Morton Z-order SOL "
+        "(tau=0.8) with 100% exact first-frame/audio/text/R2V conditioning protection on middle steps. "
+        "Fully compatible with W4A8, W3A8 3-bit, DMD2 6-step LoRA, _PERSIST_PACKS, and R2V Multi-Prompt Batch."
+    )
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MAGI2_MODEL",),
+                "enabled": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Enable step-scheduled Edge (Sage FP8 / Flash H8) + Middle 2D Z-order SOL hybrid attention.",
+                }),
+                "edge_backend": (["Auto (Sage FP8 / Flash H8)", "Flash H8", "SageAttention"], {
+                    "default": "Auto (Sage FP8 / Flash H8)",
+                    "tooltip": "Dense attention backend for first/last step(s). Auto picks SM120/SM89 SageAttention FP8, falling back to Flash H8.",
+                }),
+                "sol_tau": ("FLOAT", {
+                    "default": 0.8, "min": -4.0, "max": 2.0, "step": 0.1,
+                    "tooltip": "SOL sparse routing threshold for middle steps. 0.8 is the verified speed/quality sweet spot (lower = denser/slower).",
+                }),
+                "edge_steps": ("INT", {
+                    "default": 1, "min": 1, "max": 4, "step": 1,
+                    "tooltip": "Number of initial and final steps kept dense (1 = step 1 & last step dense; middle steps use Z-order SOL).",
+                }),
+                "spatial_morton": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Reorder per-frame video tokens along a 2D Morton Z-curve so each 64-token SOL block covers a local 8x8 spatial patch.",
+                }),
+                "protect_conditioning": ("BOOLEAN", {
+                    "default": True,
+                    "tooltip": "Keep first frame, audio, text prompt, all R2V reference media, and 64 sink rows on SOL's 100% exact dense branch.",
+                }),
+            }
+        }
+
+    def configure(
+        self,
+        model: dict,
+        enabled: bool = True,
+        edge_backend: str = "Auto (Sage FP8 / Flash H8)",
+        sol_tau: float = 0.8,
+        edge_steps: int = 1,
+        spatial_morton: bool = True,
+        protect_conditioning: bool = True,
+    ):
+        ensure_hybrid_attention_hooks(silent=False)
+        out_model = dict(model) if isinstance(model, dict) else model
+        if isinstance(out_model, dict):
+            out_model["hybrid_attn_cfg"] = {
+                "enabled": bool(enabled),
+                "edge_backend": str(edge_backend),
+                "sol_tau": float(sol_tau),
+                "edge_steps": int(edge_steps),
+                "spatial_morton": bool(spatial_morton),
+                "protect_conditioning": bool(protect_conditioning),
+                "min_tokens": 12288,
+            }
+        return (out_model,)
+
+
 NODE_CLASS_MAPPINGS = {
     "MAGI2BoostR2VPromptBatch": MAGI2BoostR2VPromptBatch,
     "MAGI2BoostNVMeTuner": MAGI2BoostNVMeTuner,
+    "MAGI2BoostHybridAttention": MAGI2BoostHybridAttention,
     "MAGI2BoostTurnaroundSplitter": MAGI2BoostTurnaroundSplitter,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "MAGI2BoostR2VPromptBatch": "MAGI-2 Boost · R2V Multi-Prompt Batch",
     "MAGI2BoostNVMeTuner": "MAGI-2 Boost · NVMe Direct IO Tuner",
+    "MAGI2BoostHybridAttention": "MAGI-2 Boost · Hybrid Attention (SAGE/Flash + Z-SOL)",
     "MAGI2BoostTurnaroundSplitter": "MAGI-2 Boost · Turnaround Sheet Splitter",
 }
